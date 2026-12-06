@@ -1,0 +1,164 @@
+# Rogue 5.3 JEC / Windows UCRT64
+# Native MSYS2 UCRT64: `make` from src/ or source root.
+# Linux cross build: `make -f Makefile.win CC=x86_64-w64-mingw32ucrt-gcc MINGW_PREFIX=...`
+# The win-api-check target validates the independently compiled Win32 bridge
+# even before PDCursesMod is available.
+CC = gcc
+MINGW_PREFIX ?= /ucrt64
+PROG ?=
+PROGRAM ?= $(if $(PROG),$(PROG),$(if $(filter 1,$(MASTER)),rogue53-wizard,rogue53))
+DEFAULT_LANGUAGE ?= 0
+SCOREFILE ?= $(PROGRAM).scr
+MASTER ?= 0
+BUILD_DIR ?= build/windows$(if $(filter 1,$(MASTER)),-wizard,)
+# The release build writes its EXE into its private build tree, never over a
+# player/developer's existing rogue53.exe from a different configuration.
+OUTPUT_DIR ?= .
+WIN_EXE := $(if $(filter .,$(OUTPUT_DIR)),$(PROGRAM).exe,$(OUTPUT_DIR)/$(PROGRAM).exe)
+WINDRES ?= windres
+ICON_OBJ = $(BUILD_DIR)/windows/rogue-icon.o
+CFLAGS ?= -O2 -g
+CPPFLAGS ?=
+LDFLAGS ?=
+
+GAME_SOURCES := vers.c extern.c armor.c chase.c command.c daemon.c \
+ daemons.c fight.c init.c io.c list.c main.c misc.c monsters.c \
+ move.c new_level.c options.c pack.c passages.c potions.c rings.c rip.c \
+ rooms.c scrolls.c sticks.c things.c weapons.c wizard.c mach_dep.c
+JEC_SOURCES := jec/save_portable.c jec/display_timing.c jec/language.c \
+ jec/object_names.c jec/help_language.c jec/unicode_text.c
+# alloc.c is still required by the game even though ELF rebasing is not;
+# save.c is the historical memory-image serializer and MUST remain excluded.
+WIN_SOURCES := windows/rogue_windows.c windows/rogue_windows_console.c \
+ windows/rogue_windows_storage.c windows/rogue_windows_lifecycle.c \
+ windows/rogue_windows_refresh.c
+SOURCES := $(GAME_SOURCES) $(JEC_SOURCES) $(WIN_SOURCES) alloc.c
+# DES crypt(3) is absent on Windows. Build the FreeSec compatibility
+# routine as Rogue 5.4.5 JEC, but only in the explicitly requested wizard.
+ifeq ($(MASTER),1)
+SOURCES += windows/rogue_windows_wizard.c windows/xcrypt.c
+endif
+OBJS := $(addprefix $(BUILD_DIR)/,$(SOURCES:.c=.o))
+USER_CPPFLAGS := $(CPPFLAGS)
+# Preserve the legacy signed char, wraparound RNG and allocator behavior.
+JEC_FLAGS := $(if $(filter 1,$(MASTER)),-DMASTER,) -std=gnu89 -w -fno-common -fsigned-char -fwrapv \
+ -fno-strict-aliasing -fno-lto -DJEC_PORTABLE_SAVE \
+ -DDEFAULT_LANGUAGE=$(DEFAULT_LANGUAGE) -DSCOREFILE='"$(SCOREFILE)"'
+# Only the VT backend is supported; there is no WinCon or Unix curses fallback.
+PDC_INCLUDE := $(MINGW_PREFIX)/include/pdcurses
+PDC_LIBRARY := $(MINGW_PREFIX)/lib/libpdcurses_vt.a
+PDC_CPPFLAGS := -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I$(PDC_INCLUDE)
+LDLIBS := -L$(MINGW_PREFIX)/lib -lpdcurses_vt -lwinmm -luser32 \
+ -lgdi32 -lcomdlg32 -lshell32 -ladvapi32 -lbcrypt
+
+.PHONY: all clean info check-deps win-api-check wizard wizard-api-check dist.win
+all: check-deps $(WIN_EXE)
+
+info:
+	@echo 'Rogue 5.3 JEC Windows UCRT64 build'
+	@echo 'Compiler: $(CC)'; echo 'PDCursesMod VT: $(PDC_LIBRARY)'
+	@echo 'Game: $(PROGRAM).exe / saved data: $(SCOREFILE)'
+
+check-deps:
+	@test -f '$(PDC_INCLUDE)/curses.h' || { echo 'ERROR: PDCursesMod VT header is missing: $(PDC_INCLUDE)/curses.h' >&2; exit 1; }
+	@test -f '$(PDC_LIBRARY)' || { echo 'ERROR: PDCursesMod VT static library is missing: $(PDC_LIBRARY)' >&2; exit 1; }
+
+# Real Win32 compilation test without a curses dependency.  Useful with the
+# supplied cross compiler; the output is an x86_64 Windows COFF object.
+win-api-check: $(BUILD_DIR)/windows/rogue_windows.o $(BUILD_DIR)/windows/rogue_windows_console.o $(BUILD_DIR)/windows/rogue_windows_storage.o $(BUILD_DIR)/windows/rogue_windows_lifecycle.o
+	@echo 'Windows Unicode, console and storage bridges compiled' 
+
+$(BUILD_DIR)/windows/rogue_windows.o: windows/rogue_windows.c windows/rogue_windows.h
+	@mkdir -p '$(dir $@)'
+	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -Werror $(USER_CPPFLAGS) -Iwindows -c $< -o $@
+
+# Objects use a dedicated Windows tree, never the macOS/Linux objects.
+$(BUILD_DIR)/windows/rogue_windows_console.o: windows/rogue_windows_console.c windows/rogue_windows_console.h
+	@mkdir -p '$(dir $@)'
+	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -Werror $(USER_CPPFLAGS) -Iwindows -c $< -o $@
+
+$(BUILD_DIR)/windows/rogue_windows_storage.o: windows/rogue_windows_storage.c windows/rogue_windows_storage.h windows/rogue_windows.h
+	@mkdir -p '$(dir $@)'
+	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -Werror $(USER_CPPFLAGS) -Iwindows -c $< -o $@
+
+$(BUILD_DIR)/windows/rogue_windows_lifecycle.o: windows/rogue_windows_lifecycle.c windows/rogue_windows_lifecycle.h windows/rogue_windows.h jec/language.h
+	@mkdir -p '$(dir $@)'
+	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -Werror $(USER_CPPFLAGS) -Iwindows -c $< -o $@
+
+$(BUILD_DIR)/%.o: %.c rogue.h extern.h windows/rogue_windows_console.h
+	@mkdir -p '$(dir $@)'
+	$(CC) $(CFLAGS) $(USER_CPPFLAGS) $(PDC_CPPFLAGS) $(JEC_FLAGS) -I. -Iwindows -c $< -o $@
+
+# Track cross-compile flags.  Prevent stale objects when users change the
+# program name, language default, or SCOREFILE between builds.
+.PHONY: FORCE
+FORCE:
+$(BUILD_DIR)/.build-flags: FORCE
+	@mkdir -p '$(BUILD_DIR)'
+	@printf '%s\n' 'CC=$(CC)' 'CFLAGS=$(CFLAGS)' 'CPPFLAGS=$(USER_CPPFLAGS)' \
+	  'JEC_FLAGS=$(JEC_FLAGS)' 'PDC_CPPFLAGS=$(PDC_CPPFLAGS)' \
+	  'LDFLAGS=$(LDFLAGS)' 'SCOREFILE=$(SCOREFILE)' > '$@.tmp'
+	@# The generated stamp is text. Compare it using the MSYS2 base tools
+	@# instead of depending on an optional diffutils/cmp installation.
+	@if test -r '$@' && test "$$(cat '$@')" = "$$(cat '$@.tmp')"; then :; \
+	  else cp '$@.tmp' '$@'; fi
+	@rm -f '$@.tmp'
+$(OBJS): $(BUILD_DIR)/.build-flags
+
+# MSYS2 windres embeds a multi-resolution Windows icon in the native EXE.
+$(ICON_OBJ): windows/rogue-icon.rc windows/rogue.ico
+	@mkdir -p '$(dir $@)'
+	$(WINDRES) -Iwindows -i windows/rogue-icon.rc -O coff -o '$@'
+
+$(WIN_EXE): $(OBJS) $(ICON_OBJ)
+	@mkdir -p '$(dir $@)'
+	$(CC) $(LDFLAGS) -static-libgcc -o '$@' $(OBJS) $(ICON_OBJ) $(LDLIBS)
+
+# Build MASTER in a different object tree; do not add wizard objects to
+# the normal game, and do not discard the existing ordinary executable.
+wizard-api-check:
+	$(MAKE) -f Makefile.win MASTER=1 BUILD_DIR=build/windows-wizard \
+	  build/windows-wizard/windows/rogue_windows_wizard.o \
+	  build/windows-wizard/windows/xcrypt.o
+
+wizard:
+	$(MAKE) -f Makefile.win BUILD_DIR=build/windows-wizard \
+	  PROGRAM=rogue53-wizard MASTER=1 CPPFLAGS='$(USER_CPPFLAGS)' all
+
+clean:
+	rm -rf build/windows build/windows-wizard build/dist-windows '$(PROGRAM).exe' rogue53-wizard.exe
+
+# Release ZIP contains only the normal game.  No wizard binary, build files,
+# personal scores or saves.  The same staged documents are used for any
+# PROGRAM= name; source guides are not edited.
+WIN_DIST_PROGRAM := $(PROGRAM)
+WIN_DIST_DIR := Rogue 5.3
+WIN_DIST_ZIP := $(if $(filter rogue53,$(WIN_DIST_PROGRAM)),rogue53_006_windows.zip,$(WIN_DIST_PROGRAM)_windows.zip)
+
+dist.win:
+	@case '$(WIN_DIST_PROGRAM)' in \
+	  ''|*[!A-Za-z0-9_-]*) echo 'PROGRAM must consist only of letters, digits, underscores or hyphens.' >&2; exit 1;; \
+	esac
+	@test '$(MSYSTEM)' = 'UCRT64' || { echo 'ERROR: make dist.win requires MSYS2 UCRT64.' >&2; exit 1; }
+	@command -v bsdtar >/dev/null 2>&1 || { echo 'ERROR: bsdtar is required for the Windows release ZIP.' >&2; exit 1; }
+	$(MAKE) -f Makefile.win BUILD_DIR=build/dist-windows \
+	  OUTPUT_DIR=build/dist-windows/bin MASTER=0 PROGRAM='$(WIN_DIST_PROGRAM)' DEFAULT_LANGUAGE=0 \
+	  SCOREFILE='$(WIN_DIST_PROGRAM).scr' all
+	@set -eu; \
+	  stage=$$(mktemp -d); \
+	  trap 'rm -rf "$$stage"' EXIT HUP INT TERM; \
+	  dest="$$stage/$(WIN_DIST_DIR)"; \
+	  mkdir -p "$$dest"; \
+	  cp 'build/dist-windows/bin/$(WIN_DIST_PROGRAM).exe' "$$dest/"; \
+	  cp '../LICENSE' "$$dest/LICENSE.txt"; \
+	  for lang in ja en; do \
+	    sed -e 's/rogue53\.exe/$(WIN_DIST_PROGRAM).exe/g' \
+	        -e 's/rogue53\.scr/$(WIN_DIST_PROGRAM).scr/g' \
+	        windows/README_$$lang.txt > "$$dest/README_$$lang.txt"; \
+	  done; \
+	  cp '../rogue_ja.txt' "$$dest/rogue_ja.txt"; \
+	  sed -e ':again' -e 's/.\x08//g' -e 't again' \
+	    'rogue.doc' > "$$dest/rogue_en.txt"; \
+	  (cd "$$stage" && bsdtar -a -cf release.zip '$(WIN_DIST_DIR)'); \
+	  mv -f "$$stage/release.zip" '$(WIN_DIST_ZIP)'; \
+	  printf 'Created: %s\n' '$(WIN_DIST_ZIP)'

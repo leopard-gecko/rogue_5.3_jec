@@ -1,0 +1,115 @@
+.\" Rogue 5.3 JEC - English manual page
+.\" Copyright notice and redistribution terms: see LICENSE.
+.TH ROGUE53 6 "December 2026" "Rogue 5.3 JEC 006"
+.SH NAME
+@PROGRAM@ \- exploring the Dungeons of Doom
+.SH SYNOPSIS
+.B @PROGRAM@
+.RB [ \-r ]
+.RI [ save_file ]
+.br
+.B @PROGRAM@
+.RB [ \-s ]
+.br
+.B @PROGRAM@
+.RB [ \-d ]
+.SH DESCRIPTION
+.PP
+.B Rogue 5.3 JEC
+is a terminal-based fantasy adventure game. Explore the Dungeons of Doom,
+fight monsters, gather gold and return with the Amulet of Yendor.
+.PP
+The
+.B ?
+command lists available commands, and
+.B /
+explains the symbols on the screen. Move with
+.B h j k l
+and diagonally with
+.B y u b n .
+.PP
+At the end of the game, a list of high scores is displayed.
+Scores are based on gold carried; being killed incurs a 10% penalty.
+.SH OPTIONS
+.TP
+.B \-r
+Restore the default saved game.
+.TP
+.I save_file
+Restore a game from the specified save file.
+A successfully restored save file is consumed.
+.TP
+.B \-s
+Display the high scores.
+.TP
+.B \-d
+Invoke the original death and score handling option.
+.SH COMMANDS
+.TP
+.B ?
+Show command help.
+.TP
+.B /
+Identify a symbol on the map.
+.TP
+.B i
+Show the inventory.
+.TP
+.B o
+View or change options, including the display language.
+.TP
+.B S
+Save the game and exit.
+.TP
+.B Q
+Quit the game.
+.PP
+See the original guide
+.I src/rogue.doc
+for more commands.
+.SH LANGUAGE
+.PP
+The display language can be selected with the
+.B ROGUEOPTS
+option
+.B language=ja
+(Japanese),
+.B language=en
+(English), or
+.B language=auto
+(OS-dependent selection).
+.PP
+.nf
+ROGUEOPTS=language=en @PROGRAM@
+.fi
+.PP
+The language can also be switched from the in-game
+.B o
+options screen.
+.SH ENVIRONMENT
+.TP
+.B ROGUEOPTS
+Comma-separated initial settings, such as
+.B name,
+.B fruit,
+.B file,
+and
+.B language.
+.SH FILES
+.TP
+.I @SAVEFILE@
+Default save file.
+.TP
+.I @SCOREFILE@
+Score file created in the current working directory as needed.
+.SH AUTHORS
+Michael C. Toy, Kenneth C. R. C. Arnold, Glenn Wichman.
+.SH SEE ALSO
+.I "A Guide to the Dungeons of Doom"
+.RI ( src/rogue.doc )
+.br
+Japanese guide:
+.IR rogue_ja.txt .
+.SH BUGS
+Probably infinite. However, Ice Monsters transfixing you permanently is
+not a bug; it is a feature.

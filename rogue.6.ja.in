@@ -1,0 +1,132 @@
+.\" Rogue 5.3 JEC - Japanese manual page
+.\" Copyright notice and redistribution terms: see LICENSE.
+.TH ROGUE53 6 "December 2026" "Rogue 5.3 JEC 006"
+.SH NAME
+@PROGRAM@ \- 【運命の洞窟】を冒険するゲーム
+.SH SYNOPSIS
+.B @PROGRAM@
+.RB [ \-r ]
+.RI [ save_file ]
+.br
+.B @PROGRAM@
+.RB [ \-s ]
+.br
+.B @PROGRAM@
+.RB [ \-d ]
+.SH DESCRIPTION
+.PP
+.B Rogue 5.3 JEC
+は、文字や記号によって描かれた迷宮を探索するファンタジーゲームです。
+怪物と戦い、金塊を集め、迷宮の奥にある「イェンダーの魔除け」を手に入れて
+地上へ帰還することを目指します。
+.PP
+最初に覚えておくと便利なのは、
+.B ?
+（コマンド一覧）と
+.B /
+（画面上の記号の説明）です。
+移動には
+.B h
+（左）、
+.B j
+（下）、
+.B k
+（上）、
+.B l
+（右）を使い、
+.B y u b n
+で斜めに移動できます。
+.PP
+ゲームが終了するとスコア一覧が表示されます。
+得点は主に所持している金塊の数で決まり、死亡した場合には10%が差し引かれます。
+.SH OPTIONS
+.TP
+.B \-r
+既定のセーブファイルからゲームを再開します。
+.TP
+.I save_file
+指定したセーブファイルからゲームを再開します。
+正常に再開したセーブファイルは消費されます。
+.TP
+.B \-s
+スコア一覧を表示します。
+.TP
+.B \-d
+原典に由来する、死亡とスコアの処理を実行します。
+.SH COMMANDS
+.TP
+.B ?
+コマンドの説明を表示します。
+.TP
+.B /
+画面上の記号の意味を表示します。
+.TP
+.B i
+持ちものの一覧を表示します。
+.TP
+.B o
+オプションを表示・変更します。ゲーム中に日本語と英語を切り替えられます。
+.TP
+.B S
+ゲームをファイルに保存して終了します。
+.TP
+.B Q
+ゲームを終了します。
+.PP
+その他のコマンドは、付属の日本語案内書
+.I rogue_ja.txt
+に記載されています。
+.SH LANGUAGE
+.PP
+起動時の表示言語は環境変数
+.B ROGUEOPTS
+で指定できます。
+.TP
+.B language=ja
+日本語で表示します。
+.TP
+.B language=en
+英語で表示します。
+.TP
+.B language=auto
+OSの言語設定をもとに自動選択します。
+.PP
+例：
+.PP
+.nf
+ROGUEOPTS=language=ja @PROGRAM@
+.fi
+.PP
+ゲーム中は
+.B o
+コマンドのオプション画面でも言語を変更できます。
+.SH ENVIRONMENT
+.TP
+.B ROGUEOPTS
+ゲームの初期設定をカンマ区切りで指定します。
+.B name
+（プレイヤー名）、
+.B fruit
+（好きな果物）、
+.B file
+（セーブファイル名）、
+.B language
+（表示言語）などを指定できます。
+.SH FILES
+.TP
+.I @SAVEFILE@
+既定のセーブファイル。
+.TP
+.I @SCOREFILE@
+現在の作業ディレクトリに作成されるスコアファイル。
+.SH AUTHORS
+Michael C. Toy、Kenneth C. R. C. Arnold、Glenn Wichman。
+.SH SEE ALSO
+.I 「【運命の洞窟】への案内書」
+.RI ( rogue_ja.txt )
+.br
+付属の英語原典案内書
+.RI ( src/rogue.doc )
+。
+.SH BUGS
+原典は「氷の怪物に長い間動けなくされるのは不具合ではなく仕様だ」と述べています。

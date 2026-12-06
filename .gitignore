@@ -1,0 +1,25 @@
+# Local object files and executables (not source)
+/src/build/
+/src/rogue53
+/src/rogue53-wizard
+/src/rogue53.exe
+/src/rogue53-wizard.exe
+/src/rogue53-macos-arm64
+/src/rogue53-macos-x86_64
+/src/rogue53-wizard-macos-arm64
+/src/rogue53-wizard-macos-x86_64
+
+# User-generated game state
+/rogue53.scr
+*.save
+*.save.tmp
+
+# Temporary local release packaging
+/dist/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Windows release archives
+/src/*_windows.zip
+/src/rogue53_006_windows.zip

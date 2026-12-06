@@ -1,0 +1,136 @@
+# Rogue 5.3 JEC: macOS and Linux build settings.
+# Run `make` in the source root or in src/.
+# For explicit settings: `make -f Makefile.jec JEC_TARGET=linux CC=cc`.
+
+JEC_TARGET ?= $(if $(filter Darwin,$(shell uname -s)),macos,linux)
+PROG ?=
+PROGRAM ?= $(if $(PROG),$(PROG),rogue53)
+CC ?= cc
+CFLAGS ?= -O2 -g
+CPPFLAGS ?=
+LDFLAGS ?=
+# Use wide-character ncurses on Linux and system curses on macOS.
+CRLIB ?= $(if $(filter linux,$(JEC_TARGET)),-lncursesw,-lcurses)
+BUILD_DIR ?= build/$(JEC_TARGET)
+# Installation paths; DESTDIR specifies an optional packaging root.
+PREFIX ?= /usr/local
+BINDIR ?= $(PREFIX)/bin
+DESTDIR ?=
+INSTALL ?= install
+MANDIR ?= $(PREFIX)/share/man
+MAN6DIR ?= $(MANDIR)/man6
+# Japanese manual-page directories.
+JAMAN6DIRS ?= $(MANDIR)/ja/man6 $(MANDIR)/ja_JP.UTF-8/man6 $(MANDIR)/ja.UTF-8/man6
+SCOREFILE ?= rogue53.scr
+# 0=automatic, 1=Japanese, 2=English.
+DEFAULT_LANGUAGE ?= 0
+
+MAN_TEMPLATE_EN := ../rogue.6.en.in
+MAN_TEMPLATE_JA := ../rogue.6.ja.in
+MAN_PAGE_EN := $(BUILD_DIR)/man/en/$(notdir $(PROGRAM)).6
+MAN_PAGE_JA := $(BUILD_DIR)/man/ja/$(notdir $(PROGRAM)).6
+
+GAME_SOURCES := vers.c extern.c armor.c chase.c command.c daemon.c \
+ daemons.c fight.c init.c io.c list.c main.c misc.c monsters.c \
+ move.c new_level.c options.c pack.c passages.c potions.c rings.c rip.c \
+ rooms.c scrolls.c sticks.c things.c weapons.c wizard.c mach_dep.c
+ifneq ($(filter $(JEC_TARGET),linux macos),$(JEC_TARGET))
+$(error JEC_TARGET must be linux or macos)
+endif
+SAVE_SOURCE := jec/save_portable.c jec/display_timing.c jec/language.c jec/object_names.c jec/help_language.c jec/unicode_text.c
+
+# Wizard builds need libcrypt on Linux.
+WIZARD_LIBS ?= $(if $(filter linux,$(JEC_TARGET)),-lcrypt,)
+
+# Keep alloc.c at the end of the link source list.
+ALL_SOURCES := $(GAME_SOURCES) $(SAVE_SOURCE) alloc.c
+OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(ALL_SOURCES))
+JEC_FLAGS := -std=gnu89 -w -fno-common -fsigned-char -fwrapv -fno-strict-aliasing -fno-lto -D_FILE_OFFSET_BITS=64 -DJEC_PORTABLE_SAVE
+# Permit the original C declarations when using Clang.
+ifneq ($(or $(filter macos,$(JEC_TARGET)),$(findstring clang,$(notdir $(CC)))),)
+JEC_FLAGS += -Wno-error=return-mismatch -Wno-error=incompatible-pointer-types -Wno-error=incompatible-function-pointer-types
+endif
+JEC_FLAGS += -DDEFAULT_LANGUAGE=$(DEFAULT_LANGUAGE)
+JEC_FLAGS += -DSCOREFILE='"$(SCOREFILE)"'
+
+.PHONY: all clean info scorefile wizard man install uninstall
+all: $(PROGRAM) $(MAN_PAGE_EN) $(MAN_PAGE_JA)
+
+man: $(MAN_PAGE_EN) $(MAN_PAGE_JA)
+
+$(MAN_PAGE_EN): $(MAN_TEMPLATE_EN) $(BUILD_DIR)/.build-flags
+	@mkdir -p "$(dir $@)"
+	sed -e 's|@PROGRAM@|$(notdir $(PROGRAM))|g' \
+	    -e 's|@SAVEFILE@|~/rogue53.save|g' \
+	    -e 's|@SCOREFILE@|$(SCOREFILE)|g' "$<" > "$@"
+
+$(MAN_PAGE_JA): $(MAN_TEMPLATE_JA) $(BUILD_DIR)/.build-flags
+	@mkdir -p "$(dir $@)"
+	sed -e 's|@PROGRAM@|$(notdir $(PROGRAM))|g' \
+	    -e 's|@SAVEFILE@|~/rogue53.save|g' \
+	    -e 's|@SCOREFILE@|$(SCOREFILE)|g' "$<" > "$@"
+
+# Install the executable and both manual pages; leave save/score files alone.
+install: $(PROGRAM) $(MAN_PAGE_EN) $(MAN_PAGE_JA)
+	$(INSTALL) -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(MAN6DIR)"
+	$(INSTALL) -m 755 "$(PROGRAM)" "$(DESTDIR)$(BINDIR)/$(notdir $(PROGRAM))"
+	$(INSTALL) -m 644 "$(MAN_PAGE_EN)" "$(DESTDIR)$(MAN6DIR)/$(notdir $(PROGRAM)).6"
+	@set -e; for d in $(JAMAN6DIRS); do \
+	    $(INSTALL) -d "$(DESTDIR)$$d"; \
+	    $(INSTALL) -m 644 "$(MAN_PAGE_JA)" "$(DESTDIR)$$d/$(notdir $(PROGRAM)).6"; \
+	done
+
+uninstall:
+	rm -f "$(DESTDIR)$(BINDIR)/$(notdir $(PROGRAM))" \
+	    "$(DESTDIR)$(MAN6DIR)/$(notdir $(PROGRAM)).6"
+	@for d in $(JAMAN6DIRS); do \
+	    rm -f "$(DESTDIR)$$d/$(notdir $(PROGRAM)).6"; \
+	done
+
+# Keep wizard objects separate from the normal game.
+wizard:
+	$(MAKE) -f Makefile.jec JEC_TARGET="$(JEC_TARGET)" \
+	  BUILD_DIR="build/$(JEC_TARGET)-wizard" PROGRAM="rogue53-wizard" \
+	  CPPFLAGS="$(CPPFLAGS) -DMASTER" CRLIB="$(CRLIB) $(WIZARD_LIBS)"
+
+info:
+	@echo "Target: $(JEC_TARGET), program: $(PROGRAM)"
+	@echo "CC=$(CC)"
+	@echo "CFLAGS=$(CFLAGS) $(JEC_FLAGS)"
+	@echo "CRLIB=$(CRLIB)"
+	@echo "Score file: $(SCOREFILE) (auto-created privately on first run)"
+	@echo "Save: portable game-state format v3"
+	@echo "Language default: $(DEFAULT_LANGUAGE); ROGUEOPTS and interactive language options enabled"
+
+# Rebuild when compiler options or score-file settings change.
+.PHONY: FORCE
+FORCE:
+$(BUILD_DIR)/.build-flags: FORCE
+	@mkdir -p $(BUILD_DIR)
+	@printf '%s\n' 'CC=$(CC)' 'CPPFLAGS=$(CPPFLAGS)' 'CFLAGS=$(CFLAGS)' 'JEC_FLAGS=$(JEC_FLAGS)' 'LDFLAGS=$(LDFLAGS)' 'CRLIB=$(CRLIB)' 'SCOREFILE=$(SCOREFILE)' > $(BUILD_DIR)/.build-flags.tmp
+	@if test -r '$@' && test "$$(cat '$@')" = "$$(cat '$(BUILD_DIR)/.build-flags.tmp')"; then :; \
+	  else cp '$(BUILD_DIR)/.build-flags.tmp' '$@'; fi
+	@rm -f $(BUILD_DIR)/.build-flags.tmp
+$(OBJECTS): $(BUILD_DIR)/.build-flags
+$(BUILD_DIR)/main.o $(BUILD_DIR)/options.o: jec/language.h jec/unicode_text.h
+$(BUILD_DIR)/jec/language.o $(BUILD_DIR)/jec/help_language.o $(BUILD_DIR)/jec/object_names.o $(BUILD_DIR)/init.o $(BUILD_DIR)/extern.o $(BUILD_DIR)/things.o $(BUILD_DIR)/fight.o $(BUILD_DIR)/sticks.o: jec/language.h
+$(BUILD_DIR)/io.o: jec/unicode_text.h jec/language.h
+$(BUILD_DIR)/chase.o $(BUILD_DIR)/passages.o $(BUILD_DIR)/mach_dep.o: jec/language.h
+$(BUILD_DIR)/move.o $(BUILD_DIR)/potions.o $(BUILD_DIR)/scrolls.o $(BUILD_DIR)/pack.o $(BUILD_DIR)/monsters.o $(BUILD_DIR)/daemons.o $(BUILD_DIR)/armor.o $(BUILD_DIR)/rings.o $(BUILD_DIR)/weapons.o $(BUILD_DIR)/misc.o: jec/language.h
+$(BUILD_DIR)/init.o $(BUILD_DIR)/rip.o $(BUILD_DIR)/jec/save_portable.o: jec/unicode_text.h
+$(BUILD_DIR)/jec/unicode_text.o: jec/unicode_text.h
+$(BUILD_DIR)/main.o $(BUILD_DIR)/jec/save_portable.o $(BUILD_DIR)/command.o $(BUILD_DIR)/weapons.o $(BUILD_DIR)/sticks.o $(BUILD_DIR)/jec/display_timing.o: jec/display_timing.h
+
+$(PROGRAM): $(OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJECTS) $(CRLIB)
+
+$(BUILD_DIR)/%.o: %.c rogue.h extern.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(JEC_FLAGS) -I. -c $< -o $@
+
+scorefile:
+	@echo 'No manual score-file creation is needed. The game creates $(SCOREFILE) securely at first launch.'
+	@echo 'Use ./$(PROGRAM) or ./$(PROGRAM) -s to create it with the game safety checks.' 
+
+clean:
+	rm -rf build $(PROGRAM) rogue53-wizard
