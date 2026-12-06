@@ -133,7 +133,7 @@ clean:
 # PROGRAM= name; source guides are not edited.
 WIN_DIST_PROGRAM := $(PROGRAM)
 WIN_DIST_DIR := Rogue 5.3
-WIN_DIST_ZIP := $(if $(filter rogue53,$(WIN_DIST_PROGRAM)),rogue53_006_windows.zip,$(WIN_DIST_PROGRAM)_windows.zip)
+WIN_DIST_ZIP := $(if $(filter rogue53,$(WIN_DIST_PROGRAM)),rogue53_001_windows.zip,$(WIN_DIST_PROGRAM)_windows.zip)
 
 dist.win:
 	@case '$(WIN_DIST_PROGRAM)' in \

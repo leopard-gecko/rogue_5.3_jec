@@ -1,4 +1,4 @@
-Rogue 5.3 JEC 006 — Windows版
+Rogue 5.3 JEC 001 — Windows版
 ============================
 
 Rogue 5.3 JECは1983年のRogue 5.3をもとにした日本語・英語切替版です。

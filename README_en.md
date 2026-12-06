@@ -1,6 +1,6 @@
 # Rogue 5.3 JEC
 
-**Rogue 5.3 JEC 006**
+**Rogue 5.3 JEC 001**
 
 Rogue is a computer role-playing game in which you explore a dungeon drawn with text characters, fight monsters, collect items, and try to return to the surface with the Amulet of Yendor.
 

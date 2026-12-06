@@ -1,4 +1,4 @@
-Rogue 5.3 JEC 006 — Windows Edition
+Rogue 5.3 JEC 001 — Windows Edition
 ==================================
 
 Rogue 5.3 JEC is a bilingual Japanese/English edition based on the 1983

@@ -63,15 +63,15 @@ jobs:
       - name: Build release archive
         run: |
           make dist.win
-          test -s src/rogue53_006_windows.zip
+          test -s src/rogue53_001_windows.zip
       - name: Validate release ZIP and its EXE
         run: |
           cd src
-          sh windows/check-dist-win.sh rogue53_006_windows.zip
+          sh windows/check-dist-win.sh rogue53_001_windows.zip
       - name: Stage files without double ZIP wrapping
         run: |
           mkdir -p dist-artifact
-          bsdtar -xf src/rogue53_006_windows.zip -C dist-artifact
+          bsdtar -xf src/rogue53_001_windows.zip -C dist-artifact
           test -s 'dist-artifact/Rogue 5.3/rogue53.exe'
       # Keep the directly usable file layout for Actions downloads.
       # The downloadable artifact itself is a ZIP, so upload its contents.
@@ -88,6 +88,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: rogue53-windows-release-zip
-          path: src/rogue53_006_windows.zip
+          path: src/rogue53_001_windows.zip
           if-no-files-found: error
           compression-level: 0

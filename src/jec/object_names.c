@@ -1,4 +1,4 @@
-/* Rogue 5.3 JEC 006: 5.4.5-style explicit bilingual names.
+/* Rogue 5.3 JEC 001: 5.4.5-style explicit bilingual names.
  * Only display strings change.  All original game statistics remain untouched. */
 #include <curses.h>
 #include "rogue.h"
