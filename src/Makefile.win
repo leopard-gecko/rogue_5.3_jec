@@ -42,7 +42,7 @@ OBJS := $(addprefix $(BUILD_DIR)/,$(SOURCES:.c=.o))
 USER_CPPFLAGS := $(CPPFLAGS)
 # Preserve the legacy signed char, wraparound RNG and allocator behavior.
 JEC_FLAGS := $(if $(filter 1,$(MASTER)),-DMASTER,) -std=gnu89 -w -fno-common -fsigned-char -fwrapv \
- -fno-strict-aliasing -fno-lto -DJEC_PORTABLE_SAVE \
+ -fno-strict-aliasing -fno-lto -DJEC_PORTABLE_SAVE -DALLSCORES \
  -DDEFAULT_LANGUAGE=$(DEFAULT_LANGUAGE) -DSCOREFILE='"$(SCOREFILE)"'
 # Only the VT backend is supported; there is no WinCon or Unix curses fallback.
 PDC_INCLUDE := $(MINGW_PREFIX)/include/pdcurses

@@ -45,7 +45,7 @@ WIZARD_LIBS ?= $(if $(filter linux,$(JEC_TARGET)),-lcrypt,)
 # Keep alloc.c at the end of the link source list.
 ALL_SOURCES := $(GAME_SOURCES) $(SAVE_SOURCE) alloc.c
 OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(ALL_SOURCES))
-JEC_FLAGS := -std=gnu89 -w -fno-common -fsigned-char -fwrapv -fno-strict-aliasing -fno-lto -D_FILE_OFFSET_BITS=64 -DJEC_PORTABLE_SAVE
+JEC_FLAGS := -std=gnu89 -w -fno-common -fsigned-char -fwrapv -fno-strict-aliasing -fno-lto -D_FILE_OFFSET_BITS=64 -DJEC_PORTABLE_SAVE -DALLSCORES
 # Permit the original C declarations when using Clang.
 ifneq ($(or $(filter macos,$(JEC_TARGET)),$(findstring clang,$(notdir $(CC)))),)
 JEC_FLAGS += -Wno-error=return-mismatch -Wno-error=incompatible-pointer-types -Wno-error=incompatible-function-pointer-types
