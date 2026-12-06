@@ -12,136 +12,15 @@ permissions:
   contents: read
 
 jobs:
-  unix:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-24.04, name: linux-x64 }
-          - { os: ubuntu-24.04-arm, name: linux-arm64 }
-          - { os: macos-15-intel, name: macos-intel }
-          - { os: macos-15, name: macos-arm64 }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v6
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev
-      - name: Build
-        run: |
-          make
-          test -s src/rogue53
-          mkdir -p dist
-          cp src/rogue53 dist/
-      - uses: actions/upload-artifact@v6
-        with:
-          name: rogue53-${{ matrix.name }}
-          path: dist/rogue53
-          if-no-files-found: error
-
-  windows:
-    runs-on: windows-2025
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - name: Normalize checkout line endings
-        shell: pwsh
-        run: git config --global core.autocrlf input
-      - uses: actions/checkout@v6
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            make
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-binutils
-            mingw-w64-ucrt-x86_64-pdcurses
-            unzip
-            libarchive
-      - name: Derive release number from tag
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^v[0-9]+$ ]] || { echo "Invalid release tag: $tag" >&2; exit 1; }
-          digits="${tag#v}"
-          printf -v release_number '%03d' "$((10#$digits))"
-          echo "JEC_RELEASE=$release_number" >> "$GITHUB_ENV"
-      - name: Build release archive
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
-            make dist.win JEC_RELEASE="$JEC_RELEASE"
-          else
-            make dist.win
-          fi
-          shopt -s nullglob
-          archives=(src/rogue53_*_windows.zip)
-          if (( ${#archives[@]} != 1 )); then
-            echo "Expected exactly one Windows distribution ZIP, found ${#archives[@]}." >&2
-            exit 1
-          fi
-          test -s "${archives[0]}"
-          echo "WIN_ZIP=${archives[0]}" >> "$GITHUB_ENV"
-      - name: Validate release ZIP and its EXE
-        run: |
-          set -euo pipefail
-          (cd src && sh windows/check-dist-win.sh "$(basename "$WIN_ZIP")")
-      - name: Stage files without double ZIP wrapping
-        run: |
-          set -euo pipefail
-          mkdir -p dist-artifact dist-release-zip
-          bsdtar -xf "$WIN_ZIP" -C dist-artifact
-          test -s 'dist-artifact/Rogue 5.3/rogue53.exe'
-          cp "$WIN_ZIP" dist-release-zip/
-          test -s "dist-release-zip/$(basename "$WIN_ZIP")"
-      # Preserve the existing directly usable Actions download.
-      - name: Upload Windows executable and documentation
-        uses: actions/upload-artifact@v6
-        with:
-          name: rogue53-windows-ucrt64
-          path: dist-artifact/
-          if-no-files-found: error
-      # This artifact also serves as the exact Windows ZIP for the draft Release.
-      - name: Upload original Windows release ZIP
-        uses: actions/upload-artifact@v6
-        with:
-          name: rogue53-windows-release-zip
-          path: dist-release-zip/
-          if-no-files-found: error
-          compression-level: 0
-
-  source:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - name: Build source distribution from the tagged commit
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^v[0-9]+$ ]] || { echo "Invalid release tag: $tag" >&2; exit 1; }
-          digits="${tag#v}"
-          printf -v release_number '%03d' "$((10#$digits))"
-          make dist.src JEC_RELEASE="$release_number"
-          source_file="rogue-5.3jec.${release_number}-src.tar.gz"
-          test -s "$source_file"
-          tar -tzf "$source_file" | grep -F "/.github/workflows/build.yml" > /dev/null
-          tar -tzf "$source_file" | grep -F "/src/Makefile.win" > /dev/null
-          sha256sum "$source_file"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-source-tarball
-          path: 'rogue-5.3jec.*-src.tar.gz'
-          if-no-files-found: error
+  # Keep the original CI conditions, OS matrix, and Actions artifacts.
+  build:
+    uses: ./.github/workflows/build-core.yml
+    permissions:
+      contents: read
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [unix, windows, source]
+    needs: [build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
