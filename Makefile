@@ -1,7 +1,7 @@
 # Build Rogue 5.3 JEC from the unpacked distribution's top directory.
 # The source GNUmakefile delegates to Makefile.jec while preserving the
 # 1983 Berkeley Makefile as an archival reference.
-.PHONY: all info clean scorefile wizard man install uninstall dist.win
+.PHONY: all info clean scorefile wizard man install uninstall dist.win dist.src
 all:
 	$(MAKE) -C src
 info:
@@ -24,3 +24,8 @@ uninstall:
 # Package the Windows native binary when invoked from the source root.
 dist.win:
 	$(MAKE) -C src dist.win
+
+# Create a source distribution from the current commit (or an unpacked source tree).
+JEC_RELEASE ?= 001
+dist.src:
+	@sh scripts/make-dist-src.sh "$(JEC_RELEASE)"
