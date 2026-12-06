@@ -157,9 +157,8 @@ dist.win:
 	        -e 's/rogue53\.scr/$(WIN_DIST_PROGRAM).scr/g' \
 	        windows/README_$$lang.txt > "$$dest/README_$$lang.txt"; \
 	  done; \
-	  cp '../rogue_ja.txt' "$$dest/rogue_ja.txt"; \
-	  sed -e ':again' -e 's/.\x08//g' -e 't again' \
-	    'rogue.doc' > "$$dest/rogue_en.txt"; \
+	  sh windows/make-dist-guides.sh '../rogue_ja.txt' 'rogue.doc' \
+	    "$$dest" '$(WIN_DIST_PROGRAM).exe'; \
 	  (cd "$$stage" && bsdtar -a -cf release.zip '$(WIN_DIST_DIR)'); \
 	  mv -f "$$stage/release.zip" '$(WIN_DIST_ZIP)'; \
 	  printf 'Created: %s\n' '$(WIN_DIST_ZIP)'

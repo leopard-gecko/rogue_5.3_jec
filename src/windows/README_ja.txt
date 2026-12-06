@@ -24,27 +24,44 @@ rogue53.exe をダブルクリックするか、Windows Terminalから実行し�
 h・j・k・lで移動し、iで持ちものを表示、oでオプション設定、
 Sでセーブして終了、Qで終了します。詳細はrogue_ja.txtをご覧ください。
 
-【言語】
-ゲーム中のoコマンドで表示言語を変更できます。Windows Terminalの
-PowerShellでは、次のように環境変数で起動時の言語を選べます。
+【ROGUEOPTS】
+環境変数ROGUEOPTSで、ゲーム起動時のオプションを指定できます。
+複数の項目はカンマで区切ります。例えば、jumpとterseを有効に
+する場合は、Windows TerminalのPowerShellで次のように入力します。
 
-  $env:ROGUEOPTS = 'language=ja'
+  $env:ROGUEOPTS = 'jump,terse'
   .\rogue53.exe
 
-英語はlanguage=en、自動判定はlanguage=autoです。
-コマンドプロンプトでは set "ROGUEOPTS=language=ja" と指定します。
+コマンドプロンプト（cmd.exe）の場合は次のように入力します。
+
+  set "ROGUEOPTS=jump,terse"
+  rogue53.exe
+
+上記の方法は、現在開いている端末から起動するゲームにだけ適用されます。
+
+毎回設定する手間を省くには、Windowsのユーザー環境変数に登録します。
+
+  1. スタートメニューで「環境変数」を検索し、環境変数の設定画面を開きます。
+  2. 「ユーザー環境変数」欄で「新規」を選びます。
+  3. 変数名に ROGUEOPTS、変数値に jump,terse を入力して保存します。
+
+PowerShellから登録する場合は、次のコマンドでも設定できます。
+
+  [Environment]::SetEnvironmentVariable('ROGUEOPTS', 'jump,terse', 'User')
+
+登録後は新しいターミナルを開いてゲームを起動してください。
+既に開いている端末には、ユーザー環境変数の変更が自動では反映されません。
 
 【保存ファイル】
 セーブはユーザーのプロファイルフォルダ内の rogue53.save、
 スコアはゲーム実行時の作業フォルダ内の rogue53.scr です。
-セーブから再開すると、成功後に元のセーブが消費されます。
+セーブファイルから再開できた場合は、そのセーブファイルが削除されます。
 移動・コピーや上書きの前に、必要ならバックアップしてください。
 
 【同梱文書】
 rogue_ja.txt：日本語の案内書
-rogue_en.txt：原典の英語版案内書
+rogue_en.txt：英語の案内書
 LICENSE.txt：著作権および再配布条件
 
-原典案内書のUNIX用コマンド例は、Windowsでは上記の実行方法を
-使用してください。ソースからビルドする場合の詳しい手順は
+ソースからビルドする場合の詳しい手順は
 配布元ソースのdocs/BUILD_Windows_ja.mdを参照してください。
