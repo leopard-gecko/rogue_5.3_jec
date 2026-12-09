@@ -25,3 +25,6 @@ __pycache__/
 
 # Source release archives created by make dist.src
 /rogue-5.3jec.*-src.tar.gz
+
+# Local Formula generation output (not the checked-in templates)
+/homebrew-formulas/

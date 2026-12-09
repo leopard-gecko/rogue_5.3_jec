@@ -24,13 +24,19 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    # This job downloads artifacts without checkout; gh must use the remote repo.
+    # Always identify the remote repo for GitHub CLI operations.
     env:
       GH_REPO: ${{ github.repository }}
     concurrency:
       group: rogue53-release-${{ github.ref }}
       cancel-in-progress: false
     steps:
+      - name: Checkout the tagged source for Homebrew Formula templates
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
       - name: Download source distribution
         uses: actions/download-artifact@v6
         with:
@@ -63,11 +69,36 @@ jobs:
           [[ "$(basename "$windows_file")" == "rogue53_${release_number}_windows.zip" ]] || {
             echo "Windows filename does not match tag $GITHUB_REF_NAME." >&2; exit 1;
           }
-          tar -tzf "$source_file" > /dev/null
+          contents=$(tar -tzf "$source_file")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formulas.py \
+                      homebrew/templates/rogue53.rb.in \
+                      homebrew/templates/rogue53-wizard.rb.in; do
+            grep -Fq "/$item" <<< "$contents" || {
+              echo "Source archive is missing $item." >&2; exit 1;
+            }
+          done
           unzip -tq "$windows_file" > /dev/null
+          unzip -Z -1 "$windows_file" | grep -Fx 'Rogue 5.3/rogue53.exe' > /dev/null
           echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
           echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
           echo "release_number=$release_number" >> "$GITHUB_OUTPUT"
+
+      - name: Generate and validate Homebrew Formulas
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formulas.py \
+            --tag "$RELEASE_TAG" \
+            --source "$SOURCE_FILE" \
+            --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue53.rb
+          ruby -c homebrew-formulas/rogue53-wizard.rb
+
       - name: Create draft Release with original archives
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,6 +118,14 @@ jobs:
             --draft \
             --title "Rogue 5.3 JEC $RELEASE_NUMBER" \
             --notes "Rogue 5.3 JEC $RELEASE_NUMBER source and Windows distribution."
+      # Generated Formulas remain Actions artifacts until the Release is published.
+      - name: Upload Homebrew Formula candidates
+        uses: actions/upload-artifact@v6
+        with:
+          name: homebrew-formulas-${{ github.ref_name }}
+          path: homebrew-formulas/
+          if-no-files-found: error
+
       - name: Show uploaded source filename and SHA-256 for Homebrew
         env:
           SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
@@ -104,6 +143,9 @@ jobs:
             echo '```text'
             printf '%s  %s\n' "$source_sha" "$(basename "$SOURCE_FILE")"
             echo '```'
+            echo ''
+            echo 'Homebrew Formula candidates are available under Artifacts.'
+            echo 'Publish the draft Release before updating homebrew-game.'
             echo ''
             echo 'Windows distribution ZIP:'
             echo '```text'

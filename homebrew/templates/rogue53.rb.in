@@ -1,0 +1,15 @@
+class Rogue53 < Formula
+  desc "Rogue 5.3 with Japanese/English support and modern terminal compatibility"
+  homepage "https://leopard-gecko.github.io/jrogue/"
+  url "@SOURCE_URL@"
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  def install
+    system "make", "install", "PREFIX=#{prefix}", "PROGRAM=rogue53"
+  end
+
+  test do
+    system "#{bin}/rogue53", "-s"
+  end
+end

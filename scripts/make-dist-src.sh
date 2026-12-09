@@ -32,7 +32,7 @@ else
     mkdir -p "$stage_dir/$archive_base"
     for item in .editorconfig .github .gitignore LICENSE Makefile \
                 README.md README_en.md docs rogue.6.en.in rogue.6.ja.in \
-                rogue_ja.txt src scripts; do
+                rogue_ja.txt src scripts homebrew; do
         if [ ! -e "$root_dir/$item" ]; then
             echo "Missing source-distribution item: $item" >&2
             exit 1

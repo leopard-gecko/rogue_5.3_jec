@@ -160,8 +160,18 @@ jobs:
           make dist.src JEC_RELEASE="$release_number"
           source_file="rogue-5.3jec.${release_number}-src.tar.gz"
           test -s "$source_file"
-          tar -tzf "$source_file" | grep -F "/.github/workflows/build.yml" > /dev/null
-          tar -tzf "$source_file" | grep -F "/src/Makefile.win" > /dev/null
+          contents=$(tar -tzf "$source_file")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formulas.py \
+                      homebrew/templates/rogue53.rb.in \
+                      homebrew/templates/rogue53-wizard.rb.in \
+                      src/Makefile.win; do
+            grep -Fq "/$item" <<< "$contents" || {
+              echo "Source archive is missing $item." >&2; exit 1;
+            }
+          done
           sha256sum "$source_file"
       - uses: actions/upload-artifact@v6
         with:

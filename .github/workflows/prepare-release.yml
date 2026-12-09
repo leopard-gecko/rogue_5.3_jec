@@ -13,6 +13,11 @@ on:
         type: string
         required: false
         default: ''
+      test_mode:
+        description: 'Test only: build release assets and Formulas without creating a tag or Release'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -30,12 +35,13 @@ jobs:
       tag_name: ${{ steps.check.outputs.tag_name }}
       release_number: ${{ steps.check.outputs.release_number }}
     steps:
-      - name: Validate tag, selected commit and unused release name
+      - name: Validate tag, commit and release name (when publishing)
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag_name }}
           REQUESTED_COMMIT: ${{ inputs.target_commit }}
+          TEST_MODE: ${{ inputs.test_mode }}
         run: |
           set -euo pipefail
           if [[ ! "$TAG" =~ ^v[0-9]{3}$ ]]; then
@@ -55,22 +61,41 @@ jobs:
             echo 'Cannot verify the selected commit.' >&2
             exit 1
           fi
-          # Git refs matching-refs returns an empty array for an unused tag.
-          refs=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${TAG}" --jq '.[].ref')
-          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
-            echo "Tag $TAG already exists; nothing will be changed." >&2
-            exit 1
-          fi
-          # Also fail if a Release record already uses the requested name.
-          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
-          if grep -Fxq "$TAG" <<< "$releases"; then
-            echo "Release $TAG already exists; nothing will be changed." >&2
-            exit 1
+          if [[ "$TEST_MODE" == 'true' ]]; then
+            # An existing tag and Release may be tested without modifying either.
+            echo "TEST MODE: no tag or Release will be created or modified for $TAG."
+          else
+            refs=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${TAG}" --jq '.[].ref')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+              echo "Tag $TAG already exists; nothing will be changed." >&2
+              exit 1
+            fi
+            releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
+            if grep -Fxq "$TAG" <<< "$releases"; then
+              echo "Release $TAG already exists; nothing will be changed." >&2
+              exit 1
+            fi
           fi
           echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
           echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
           echo "release_number=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "Preparing $TAG from commit $target_sha"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.check.outputs.target_sha }}
+
+      - name: Verify the JEC release number before building
+        env:
+          RELEASE_NUMBER: ${{ steps.check.outputs.release_number }}
+        run: |
+          set -euo pipefail
+          for readme in README.md README_en.md; do
+            grep -Fxq "**Rogue 5.3 JEC ${RELEASE_NUMBER}**" "$readme" || {
+              echo "$readme does not identify release ${RELEASE_NUMBER}." >&2
+              exit 1
+            }
+          done
 
   build:
     needs: [check]
@@ -82,14 +107,21 @@ jobs:
       release_number: ${{ needs.check.outputs.release_number }}
 
   draft:
+    name: ${{ inputs.test_mode && 'Test release assets (no publication)' || 'Create draft Release' }}
     needs: [check, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    # No checkout is needed for assets; tell gh which repository to use.
+    # Explicitly identify the remote repository even after checkout.
     env:
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Checkout tested source for Homebrew Formula templates
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.check.outputs.target_sha }}
+          persist-credentials: false
+
       - name: Download source distribution produced by this run
         uses: actions/download-artifact@v6
         with:
@@ -122,13 +154,38 @@ jobs:
           [[ "$(basename "$windows_file")" == "rogue53_${RELEASE_NUMBER}_windows.zip" ]] || {
             echo "Windows archive does not match $TAG." >&2; exit 1;
           }
-          tar -tzf "$source_file" | grep -F '/.github/workflows/build.yml' > /dev/null
-          tar -tzf "$source_file" | grep -F '/src/Makefile.win' > /dev/null
+          contents=$(tar -tzf "$source_file")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formulas.py \
+                      homebrew/templates/rogue53.rb.in \
+                      homebrew/templates/rogue53-wizard.rb.in \
+                      src/Makefile.win; do
+            grep -Fq "/$item" <<< "$contents" || {
+              echo "Source archive is missing $item." >&2; exit 1;
+            }
+          done
           unzip -tq "$windows_file" > /dev/null
           unzip -Z -1 "$windows_file" | grep -Fx 'Rogue 5.3/rogue53.exe' > /dev/null
           echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
           echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
+
+      - name: Generate and validate Homebrew Formulas
+        env:
+          RELEASE_TAG: ${{ needs.check.outputs.tag_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formulas.py \
+            --tag "$RELEASE_TAG" \
+            --source "$SOURCE_FILE" \
+            --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue53.rb
+          ruby -c homebrew-formulas/rogue53-wizard.rb
+
       - name: Recheck unused tag and create it at the tested commit
+        if: ${{ !inputs.test_mode }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag_name }}
@@ -156,6 +213,7 @@ jobs:
           fi
           echo "Created $TAG on $TARGET_SHA"
       - name: Create draft Release with the original distribution files
+        if: ${{ !inputs.test_mode }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag_name }}
@@ -171,10 +229,19 @@ jobs:
             --verify-tag --target "$TARGET_SHA" --draft \
             --title "Rogue 5.3 JEC $RELEASE_NUMBER" \
             --notes "Rogue 5.3 JEC $RELEASE_NUMBER source and Windows distribution."
+      # Formula candidates are not committed to homebrew-game automatically.
+      - name: Upload Homebrew Formulas as an Actions artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: homebrew-formulas-${{ inputs.test_mode && 'test-' || '' }}${{ needs.check.outputs.tag_name }}
+          path: homebrew-formulas/
+          if-no-files-found: error
+
       - name: Show attached file names and SHA-256 for Homebrew
         env:
           SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
           WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+          TEST_MODE: ${{ inputs.test_mode }}
         run: |
           set -euo pipefail
           source_sha=$(sha256sum "$SOURCE_FILE" | cut -d ' ' -f 1)
@@ -182,14 +249,30 @@ jobs:
           echo "Source: $(basename "$SOURCE_FILE")"
           echo "SHA-256: $source_sha"
           {
-            echo '### Prepared draft Release assets'
+            if [[ "$TEST_MODE" == 'true' ]]; then
+              echo '### Test completed: no tag or Release was created'
+              echo ''
+              echo 'Existing tags and Releases were left unchanged.'
+              echo 'The Formula candidates use this test tar.gz SHA-256.'
+              echo 'They are a preview, not a match for any previously published Release asset.'
+              echo 'Do not install or publish the preview Formulas.'
+            else
+              echo '### Prepared draft Release assets'
+            fi
             echo ''
-            echo 'Source archive (for Homebrew Formula):'
+            echo 'Source tar.gz (for Homebrew Formula):'
             echo '```text'
             printf '%s  %s\n' "$source_sha" "$(basename "$SOURCE_FILE")"
             echo '```'
             echo ''
-            echo 'Windows ZIP:'
+            echo 'Homebrew Formula candidates are available under Artifacts.'
+            if [[ "$TEST_MODE" == 'true' ]]; then
+              echo 'These candidates are for generation tests only.'
+            else
+              echo 'Publish the draft Release before updating homebrew-game.'
+            fi
+            echo ''
+            echo 'Original Windows ZIP:'
             echo '```text'
             printf '%s  %s\n' "$windows_sha" "$(basename "$WINDOWS_FILE")"
             echo '```'
