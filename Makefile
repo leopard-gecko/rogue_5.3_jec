@@ -25,7 +25,7 @@ uninstall:
 dist.win:
 	$(MAKE) -C src dist.win
 
-# Create a source distribution from the current commit (or an unpacked source tree).
-JEC_RELEASE ?= 001
+# Source archive names do not include the GitHub Release tag.
+# Package the current committed sources, or an unpacked source tree.
 dist.src:
-	@sh scripts/make-dist-src.sh "$(JEC_RELEASE)"
+	@sh scripts/make-dist-src.sh

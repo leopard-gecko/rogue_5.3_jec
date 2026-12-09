@@ -131,10 +131,10 @@ clean:
 # Release ZIP contains only the normal game.  No wizard binary, build files,
 # personal scores or saves.  The same staged documents are used for any
 # PROGRAM= name; source guides are not edited.
-JEC_RELEASE ?= 001
 WIN_DIST_PROGRAM := $(PROGRAM)
 WIN_DIST_DIR := Rogue 5.3
-WIN_DIST_ZIP := $(if $(filter rogue53,$(WIN_DIST_PROGRAM)),rogue53_$(JEC_RELEASE)_windows.zip,$(WIN_DIST_PROGRAM)_windows.zip)
+# The release tag identifies the distribution; the ZIP name remains fixed.
+WIN_DIST_ZIP := $(WIN_DIST_PROGRAM)_windows.zip
 
 dist.win:
 	@case '$(WIN_DIST_PROGRAM)' in \

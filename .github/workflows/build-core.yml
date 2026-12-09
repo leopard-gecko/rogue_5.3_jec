@@ -10,7 +10,7 @@ on:
         required: false
         default: ''
       release_number:
-        description: Three-digit number for Prepare release (empty for ordinary CI)
+        description: Three-digit Release identifier to enable source packaging (empty for ordinary CI)
         type: string
         required: false
         default: ''
@@ -73,39 +73,12 @@ jobs:
             mingw-w64-ucrt-x86_64-pdcurses
             unzip
             libarchive
-      - name: Determine distribution number
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || {
-              echo 'Prepared release number must contain exactly three digits.' >&2; exit 1;
-            }
-            echo "JEC_RELEASE=$REQUESTED_RELEASE" >> "$GITHUB_ENV"
-          elif [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
-            tag="$GITHUB_REF_NAME"
-            [[ "$tag" =~ ^v[0-9]+$ ]] || { echo "Invalid release tag: $tag" >&2; exit 1; }
-            digits="${tag#v}"
-            printf -v release_number '%03d' "$((10#$digits))"
-            echo "JEC_RELEASE=$release_number" >> "$GITHUB_ENV"
-          fi
       - name: Build release archive
         run: |
           set -euo pipefail
-          if [[ -n "${JEC_RELEASE:-}" ]]; then
-            make dist.win JEC_RELEASE="$JEC_RELEASE"
-          else
-            make dist.win
-          fi
-          shopt -s nullglob
-          archives=(src/rogue53_*_windows.zip)
-          if (( ${#archives[@]} != 1 )); then
-            echo "Expected exactly one Windows distribution ZIP, found ${#archives[@]}." >&2
-            exit 1
-          fi
-          test -s "${archives[0]}"
-          echo "WIN_ZIP=${archives[0]}" >> "$GITHUB_ENV"
+          make dist.win
+          test -s src/rogue53_windows.zip
+          echo "WIN_ZIP=src/rogue53_windows.zip" >> "$GITHUB_ENV"
       - name: Validate release ZIP and its EXE
         run: |
           set -euo pipefail
@@ -142,23 +115,10 @@ jobs:
         with:
           ref: ${{ inputs.target_sha || github.sha }}
       - name: Build source distribution from the selected commit
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
         run: |
           set -euo pipefail
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || {
-              echo 'Invalid prepared release number.' >&2; exit 1;
-            }
-            release_number="$REQUESTED_RELEASE"
-          else
-            tag="$GITHUB_REF_NAME"
-            [[ "$tag" =~ ^v[0-9]+$ ]] || { echo "Invalid release tag: $tag" >&2; exit 1; }
-            digits="${tag#v}"
-            printf -v release_number '%03d' "$((10#$digits))"
-          fi
-          make dist.src JEC_RELEASE="$release_number"
-          source_file="rogue-5.3jec.${release_number}-src.tar.gz"
+          make dist.src
+          source_file="rogue-5.3jec-src.tar.gz"
           test -s "$source_file"
           contents=$(tar -tzf "$source_file")
           for item in .github/workflows/build.yml \
@@ -176,6 +136,6 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: release-source-tarball
-          path: 'rogue-5.3jec.*-src.tar.gz'
+          path: 'rogue-5.3jec-src.tar.gz'
           if-no-files-found: error
 

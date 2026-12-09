@@ -61,7 +61,7 @@ char **envp;
     jec_win_console_prepare(); /* VT and Unicode console output before greeting. */
     jec_win_resize_direct_launch(); /* Also covers direct -d / -s invocations. */
 #endif
-    /* JEC 001 phase 2: select language before and after ROGUEOPTS. */
+    /* Select language before and after applying ROGUEOPTS. */
     jrogue_init_locale();
     jrogue_detect_language();
     jrogue_apply_language();

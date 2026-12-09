@@ -1,6 +1,6 @@
 .\" Rogue 5.3 JEC - Japanese manual page
 .\" Copyright notice and redistribution terms: see LICENSE.
-.TH ROGUE53 6 "December 2026" "Rogue 5.3 JEC 001"
+.TH ROGUE53 6 "December 2026" "Rogue 5.3 JEC"
 .SH NAME
 @PROGRAM@ \- 【運命の洞窟】を冒険するゲーム
 .SH SYNOPSIS

@@ -42,7 +42,7 @@ make PROGRAM=rogue53-custom
 make dist.win
 ```
 
-`src/rogue53_001_windows.zip` を作成します。ZIPには通常版の `rogue53.exe`、Windows向けの日本語・英語README、案内書、ライセンスが入ります。`make -C src dist.win PROGRAM=rogue53-custom` のように実行名を変更できます。
+`src/rogue53_windows.zip` を作成します。ZIPには通常版の `rogue53.exe`、Windows向けの日本語・英語README、案内書、ライセンスが入ります。`make -C src dist.win PROGRAM=rogue53-custom` のように実行名を変更できます。
 
 ## 起動と保存先
 

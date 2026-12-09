@@ -85,14 +85,12 @@ jobs:
         with:
           ref: ${{ steps.check.outputs.target_sha }}
 
-      - name: Verify the JEC release number before building
-        env:
-          RELEASE_NUMBER: ${{ steps.check.outputs.release_number }}
+      - name: Verify the fixed game identifier before building
         run: |
           set -euo pipefail
           for readme in README.md README_en.md; do
-            grep -Fxq "**Rogue 5.3 JEC ${RELEASE_NUMBER}**" "$readme" || {
-              echo "$readme does not identify release ${RELEASE_NUMBER}." >&2
+            grep -Fxq '**Rogue 5.3 JEC**' "$readme" || {
+              echo "$readme does not identify Rogue 5.3 JEC." >&2
               exit 1
             }
           done
@@ -148,10 +146,10 @@ jobs:
           fi
           source_file="${sources[0]}"
           windows_file="${windows[0]}"
-          [[ "$(basename "$source_file")" == "rogue-5.3jec.${RELEASE_NUMBER}-src.tar.gz" ]] || {
+          [[ "$(basename "$source_file")" == "rogue-5.3jec-src.tar.gz" ]] || {
             echo "Source archive does not match $TAG." >&2; exit 1;
           }
-          [[ "$(basename "$windows_file")" == "rogue53_${RELEASE_NUMBER}_windows.zip" ]] || {
+          [[ "$(basename "$windows_file")" == "rogue53_windows.zip" ]] || {
             echo "Windows archive does not match $TAG." >&2; exit 1;
           }
           contents=$(tar -tzf "$source_file")

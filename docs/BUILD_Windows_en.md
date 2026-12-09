@@ -25,7 +25,7 @@ make
 make dist.win
 ```
 
-The executable is `src/rogue53.exe`; the normal-game release is `src/rogue53_001_windows.zip`. You can also run `make` or `make dist.win` from `src`. To change the executable name, use `make PROGRAM=rogue53-custom` (or `PROG=...`) and `make dist.win PROGRAM=rogue53-custom`. Clean objects or select a fresh `BUILD_DIR` if changing compile settings.
+The executable is `src/rogue53.exe`; the normal-game release is `src/rogue53_windows.zip`. You can also run `make` or `make dist.win` from `src`. To change the executable name, use `make PROGRAM=rogue53-custom` (or `PROG=...`) and `make dist.win PROGRAM=rogue53-custom`. Clean objects or select a fresh `BUILD_DIR` if changing compile settings.
 
 Use `make wizard` for a private wizard-enabled executable; that executable is not included in the normal release archive.
 

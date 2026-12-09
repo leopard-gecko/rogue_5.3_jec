@@ -63,10 +63,10 @@ jobs:
           fi
           source_file="${source_files[0]}"
           windows_file="${windows_files[0]}"
-          [[ "$(basename "$source_file")" == "rogue-5.3jec.${release_number}-src.tar.gz" ]] || {
+          [[ "$(basename "$source_file")" == "rogue-5.3jec-src.tar.gz" ]] || {
             echo "Source filename does not match tag $GITHUB_REF_NAME." >&2; exit 1;
           }
-          [[ "$(basename "$windows_file")" == "rogue53_${release_number}_windows.zip" ]] || {
+          [[ "$(basename "$windows_file")" == "rogue53_windows.zip" ]] || {
             echo "Windows filename does not match tag $GITHUB_REF_NAME." >&2; exit 1;
           }
           contents=$(tar -tzf "$source_file")

@@ -4,20 +4,14 @@
 # An unpacked source distribution is also supported, without Git metadata.
 set -eu
 
-if [ "$#" -ne 1 ]; then
-    echo 'Usage: sh scripts/make-dist-src.sh RELEASE_NUMBER' >&2
+if [ "$#" -ne 0 ]; then
+    echo 'Usage: sh scripts/make-dist-src.sh (no release-number argument)' >&2
     exit 1
 fi
-release_number=$1
-case "$release_number" in
-    ''|*[!0-9]*)
-        echo 'The release number must contain digits only.' >&2
-        exit 1
-        ;;
-esac
 
 root_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-archive_base="rogue-5.3jec.${release_number}"
+# Release numbers are assigned by GitHub tags, not to source archives.
+archive_base="rogue-5.3jec"
 archive_file="$root_dir/${archive_base}-src.tar.gz"
 stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/rogue53-src.XXXXXX")
 trap 'rm -rf "$stage_dir"' 0
