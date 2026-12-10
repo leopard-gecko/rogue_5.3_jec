@@ -376,7 +376,6 @@ char monst;
     {
 	if (scp->sc_score) {
             char safe_name[4 * MAXSTR + 1];
-            char score_line[512];
             char score_prefix[64];
             char score_suffix[256];
             const char *killer;
@@ -406,13 +405,9 @@ char monst;
                     snprintf(score_suffix, sizeof score_suffix,
                         ": 地下%d階にて%s", scp->sc_level,
                         reason[scp->sc_flags]);
-                score_line[0] = '\0';
-                /* Japanese lines end in the two-cell punctuation 「。」.
-                 * Reserve that punctuation and the terminal's final
-                 * column, matching 5.4.5 JEC's 77-cell score body. */
-                jrogue_text_append_labeled(score_line, sizeof score_line,
-                    NUMCOLS - 3, score_prefix, safe_name, score_suffix);
-                printf("%s", score_line);
+                /* As in the original score listing, print the entire
+                 * player name even when the entry wraps on the terminal. */
+                printf("%s%s%s", score_prefix, safe_name, score_suffix);
             }
             else
             {
@@ -566,6 +561,7 @@ char monst;
     register char **dp, *killer;
     register struct tm *lt;
     static time_t date;
+    int name_col;
     struct tm *localtime();
 
     File_name[0] = '\0';
@@ -598,12 +594,16 @@ char monst;
 	dp = jrogue_lang_is_japanese ? Rip_ja : Rip;
 	while (*dp)
 	    addstr(*dp++);
+        name_col = center(Whoami);
+        if (name_col < 0) name_col = 0;
         if (jrogue_lang_is_japanese)
         {
             /* The two inscription rows are centered inside the slopes. */
             jec_grave_text(11, 21, 34, "安らかに");
             jec_grave_text(12, 20, 35, "眠れ");
-            jec_grave_text(14, 19, 36, Whoami);
+            /* The original tombstone prints the full player name across
+             * its frame.  Keep that behavior in Japanese mode too. */
+            mvaddstr(14, name_col, Whoami);
             /* killname() can return Prbuf.  Use its value BEFORE the gold
              * sprintf overwrites that shared buffer. */
             jec_grave_text(16, 19, 36, killer);
@@ -624,7 +624,8 @@ char monst;
                 mvaddch(16, 32, ' ');
             else
                 mvaddstr(16, 33, vowelstr(killer));
-            mvaddstr(14, center(Whoami), Whoami);
+            /* Do not lose names longer than the original centered area. */
+            mvaddstr(14, name_col, Whoami);
             sprintf(Prbuf, "%d Au", Purse);
             move(15, center(Prbuf));
             addstr(Prbuf);

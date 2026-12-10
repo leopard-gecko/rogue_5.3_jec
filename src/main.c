@@ -276,30 +276,17 @@ char **envp;
 #endif
 #endif
     {
-        char welcome[2 * MAXSTR + 160];
-        char suffix[128];
-        const char *prefix = JSTR("やあ、", "Hello ");
-        snprintf(suffix, sizeof suffix,
-                 JSTR("。#%dのダンジョンへようこそ・・・",
-                      ", welcome to dungeon #%d\n"), Dnum);
-        snprintf(welcome, sizeof welcome, "%s", prefix);
-        /* Keep the complete 5.4.5 wording; shorten only the displayed
-         * player name if the full greeting would overflow 80 columns. */
-        jrogue_text_append_labeled(welcome, sizeof welcome, NUMCOLS - 1,
-                                   "", Whoami, suffix);
-        fputs(welcome, stdout);
+        /* Keep the complete name in the greeting, as in original Rogue.
+         * A long line may wrap, but must never be silently shortened. */
+        printf("%s%s", JSTR("やあ、", "Hello "), Whoami);
+        printf(JSTR("。#%dのダンジョンへようこそ・・・",
+                    ", welcome to dungeon #%d\n"), Dnum);
     }
     else
     {
-        char welcome[2 * MAXSTR + 160];
-        const char *prefix = JSTR("やあ、", "Hello ");
-        const char *suffix = JSTR(
-            "。 ダンジョンを掘っている間、ちょっと待っててね...",
-            ", just a moment while I dig the dungeon...\n");
-        snprintf(welcome, sizeof welcome, "%s", prefix);
-        jrogue_text_append_labeled(welcome, sizeof welcome, NUMCOLS - 1,
-                                   "", Whoami, suffix);
-        fputs(welcome, stdout);
+        printf("%s%s%s", JSTR("やあ、", "Hello "), Whoami,
+               JSTR("。 ダンジョンを掘っている間、ちょっと待っててね...",
+                    ", just a moment while I dig the dungeon...\n"));
     }
     fflush(stdout);
     /* Keep the original greeting legible before curses switches screens.
