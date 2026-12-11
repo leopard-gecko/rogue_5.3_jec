@@ -27,7 +27,7 @@ make
 
 詳細な手順：[macOS](docs/BUILD_macOS_ja.md) / [Linux](docs/BUILD_Linux_ja.md) / [Windows](docs/BUILD_Windows_ja.md)
 
-Windows用配布ZIPはMSYS2 UCRT64で `make dist.win` を実行すると作成できます。Windowsでは `src/rogue53.exe` を起動します。
+Windowsでは `src/rogue53.exe` を起動します。
 
 ビルド設定の確認は `make info`、manページのみの生成は `make man`、ビルドファイルの削除は `make clean` です。
 
@@ -53,17 +53,6 @@ make install DESTDIR=/tmp/rogue53-package PREFIX=/usr/local
 
 アンインストールでは指定した実行ファイルとインストール済みのmanページだけを削除します。セーブファイルとスコアファイルは削除しません。インストール時にもスコアファイルは作成しません。
 
-## 言語の設定
-
-起動時の言語は環境変数 `ROGUEOPTS` で選択できます。
-
-```sh
-ROGUEOPTS=language=ja ./src/rogue53
-ROGUEOPTS=language=en ./src/rogue53
-```
-
-`language=auto` も指定できます。ゲーム中は `o` コマンドのオプション画面で切り替えられます。`name`、`fruit`、`file` などの設定も `ROGUEOPTS` またはオプション画面で変更できます。
-
 ## 基本操作
 
 | キー | 動作 |
@@ -72,7 +61,7 @@ ROGUEOPTS=language=en ./src/rogue53
 | `?` | コマンド一覧 |
 | `/` | 画面上の記号の説明 |
 | `i` | 持ちものを見る |
-| `o` | オプション設定・言語切替 |
+| `o` | オプション設定 |
 | `S` | セーブして終了 |
 | `Q` | ゲームを終了 |
 

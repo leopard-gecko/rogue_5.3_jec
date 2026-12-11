@@ -27,7 +27,7 @@ make
 
 Platform-specific instructions: [macOS](docs/BUILD_macOS_en.md) / [Linux](docs/BUILD_Linux_en.md) / [Windows](docs/BUILD_Windows_en.md).
 
-On Windows, use `src/rogue53.exe`. Run `make dist.win` in MSYS2 UCRT64 to create a Windows distribution archive.
+On Windows, use `src/rogue53.exe`.
 
 Use `make info` to inspect build settings or `make clean` to remove build output.
 
@@ -53,17 +53,6 @@ make install DESTDIR=/tmp/rogue53-package PREFIX=/usr/local
 
 Uninstall removes the selected executable and its installed English/Japanese manual pages. Save files and score files are never removed, and installing does not create a score file.
 
-## Language options
-
-Choose a language using `ROGUEOPTS`:
-
-```sh
-ROGUEOPTS=language=en ./src/rogue53
-ROGUEOPTS=language=ja ./src/rogue53
-```
-
-`language=auto` is also available. You can change the language using the in-game `o` options screen. Other options, including `name`, `fruit`, and `file`, can be configured through `ROGUEOPTS` or the options screen.
-
 ## Basic controls
 
 | Key | Action |
@@ -72,7 +61,7 @@ ROGUEOPTS=language=ja ./src/rogue53
 | `?` | Show the command list |
 | `/` | Identify a screen symbol |
 | `i` | Show inventory |
-| `o` | Change options and language |
+| `o` | Change options |
 | `S` | Save and exit |
 | `Q` | Quit the game |
 
