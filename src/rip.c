@@ -230,6 +230,21 @@ char monst;
 #ifdef _WIN32
     if (flags >= 0)
         jec_win_console_score_clear();
+#else
+    /* endwin() has returned to the normal terminal screen.  That screen
+     * may still contain the startup greeting.  Clear it before printing
+     * the final score table, leaving the greeting and tombstone untouched.
+     * Do not change the stand-alone `-s` score listing. */
+    if (flags >= 0 && isatty(STDOUT_FILENO))
+    {
+        char *clear_seq = tigetstr("clear");
+        if (clear_seq != NULL && clear_seq != (char *)-1)
+        {
+            fflush(stdout);
+            putp(clear_seq);
+            fflush(stdout);
+        }
+    }
 #endif
     top_ten = (SCORE *) malloc(numscores * sizeof (SCORE));
     if (top_ten == NULL)
