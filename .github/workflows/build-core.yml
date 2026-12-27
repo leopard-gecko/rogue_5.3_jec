@@ -1,25 +1,23 @@
 name: Build Rogue 5.3 JEC (shared jobs)
 
-# Called by both ordinary CI and the Web-only release preparation workflow.
 on:
   workflow_call:
     inputs:
       target_sha:
-        description: Exact commit to build (empty means the triggering commit)
+        description: Exact commit to build; empty uses the triggering revision
         type: string
-        required: false
         default: ''
-      release_number:
-        description: Three-digit Release identifier to enable source packaging (empty for ordinary CI)
-        type: string
-        required: false
-        default: ''
+      release_assets:
+        description: Create release archives instead of validation builds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   unix:
+    if: ${{ !inputs.release_assets }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,39 +27,92 @@ jobs:
           - { os: macos-15-intel, name: macos-intel }
           - { os: macos-15, name: macos-arm64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential libncurses-dev libcrypt-dev
-      - name: Build
+
+      - name: Build and smoke-test normal edition
         run: |
-          make
-          test -s src/rogue53
+          set -euo pipefail
+          make -j2
+          test -x src/rogue53
           mkdir -p dist
           cp src/rogue53 dist/
+          ROGUEOPTS=language=en src/rogue53 -s > score-en.txt
+          grep -Fq 'Top ' score-en.txt
+          ROGUEOPTS=language=ja src/rogue53 -s > score-ja.txt
+          grep -Fq 'トップ' score-ja.txt
+
+      - name: Build and smoke-test wizard edition
+        run: |
+          set -euo pipefail
+          make -j2 wizard
+          test -x src/rogue53-wizard
+          cp src/rogue53-wizard dist/
+          ROGUEOPTS=language=en src/rogue53-wizard -s > wizard-score-en.txt
+          grep -Fq 'Top ' wizard-score-en.txt
+          ROGUEOPTS=language=ja src/rogue53-wizard -s > wizard-score-ja.txt
+          grep -Fq 'トップ' wizard-score-ja.txt
+
       - uses: actions/upload-artifact@v6
         with:
           name: rogue53-${{ matrix.name }}
-          path: dist/rogue53
+          path: dist/
           if-no-files-found: error
+
+  source:
+    if: inputs.release_assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Create source distribution
+        run: |
+          set -euo pipefail
+          make dist.src
+          test -s rogue-5.3jec-src.tar.gz
+          tar -tzf rogue-5.3jec-src.tar.gz > /dev/null
+          sha256sum rogue-5.3jec-src.tar.gz
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-source-tarball
+          path: rogue-5.3jec-src.tar.gz
+          if-no-files-found: error
+          compression-level: 0
 
   windows:
     runs-on: windows-2025
+    timeout-minutes: 35
     defaults:
       run:
         shell: msys2 {0}
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
     steps:
       - name: Normalize checkout line endings
         shell: pwsh
         run: git config --global core.autocrlf input
+
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -71,71 +122,53 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-binutils
             mingw-w64-ucrt-x86_64-pdcurses
-            unzip
             libarchive
-      - name: Build release archive
+            unzip
+
+      - name: Build and smoke-test Windows normal edition
+        if: ${{ !inputs.release_assets }}
+        run: |
+          set -euo pipefail
+          make -C src -j2
+          test -s src/rogue53.exe
+          mkdir -p dist-validation
+          cp src/rogue53.exe dist-validation/
+          ROGUEOPTS=language=en src/rogue53.exe -s > score-en.txt
+          grep -Fq 'Top ' score-en.txt
+          ROGUEOPTS=language=ja src/rogue53.exe -s > score-ja.txt
+          grep -Fq 'トップ' score-ja.txt
+
+      - name: Build and smoke-test Windows wizard edition
+        if: ${{ !inputs.release_assets }}
+        run: |
+          set -euo pipefail
+          make -C src -j2 wizard
+          test -s src/rogue53-wizard.exe
+          cp src/rogue53-wizard.exe dist-validation/
+          ROGUEOPTS=language=en src/rogue53-wizard.exe -s > wizard-score-en.txt
+          grep -Fq 'Top ' wizard-score-en.txt
+          ROGUEOPTS=language=ja src/rogue53-wizard.exe -s > wizard-score-ja.txt
+          grep -Fq 'トップ' wizard-score-ja.txt
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.release_assets }}
+        with:
+          name: rogue53-windows-validation
+          path: dist-validation/
+          if-no-files-found: error
+
+      - name: Build Windows release distribution
+        if: inputs.release_assets
         run: |
           set -euo pipefail
           make dist.win
           test -s src/rogue53_windows.zip
-          echo "WIN_ZIP=src/rogue53_windows.zip" >> "$GITHUB_ENV"
-      - name: Validate release ZIP and its EXE
-        run: |
-          set -euo pipefail
-          (cd src && sh windows/check-dist-win.sh "$(basename "$WIN_ZIP")")
-      - name: Stage files without double ZIP wrapping
-        run: |
-          set -euo pipefail
-          mkdir -p dist-artifact dist-release-zip
-          bsdtar -xf "$WIN_ZIP" -C dist-artifact
-          test -s 'dist-artifact/Rogue 5.3/rogue53.exe'
-          cp "$WIN_ZIP" dist-release-zip/
-          test -s "dist-release-zip/$(basename "$WIN_ZIP")"
-      # Preserve the existing directly usable Actions download.
-      - name: Upload Windows executable and documentation
-        uses: actions/upload-artifact@v6
+          (cd src && sh windows/check-dist-win.sh rogue53_windows.zip)
+
+      - uses: actions/upload-artifact@v6
+        if: inputs.release_assets
         with:
-          name: rogue53-windows-ucrt64
-          path: dist-artifact/
-          if-no-files-found: error
-      # This artifact also serves as the exact Windows ZIP for the draft Release.
-      - name: Upload original Windows release ZIP
-        uses: actions/upload-artifact@v6
-        with:
-          name: rogue53-windows-release-zip
-          path: dist-release-zip/
+          name: release-windows-zip
+          path: src/rogue53_windows.zip
           if-no-files-found: error
           compression-level: 0
-
-  source:
-    if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.target_sha || github.sha }}
-      - name: Build source distribution from the selected commit
-        run: |
-          set -euo pipefail
-          make dist.src
-          source_file="rogue-5.3jec-src.tar.gz"
-          test -s "$source_file"
-          contents=$(tar -tzf "$source_file")
-          for item in .github/workflows/build.yml \
-                      .github/workflows/build-core.yml \
-                      .github/workflows/prepare-release.yml \
-                      scripts/generate-homebrew-formulas.py \
-                      homebrew/templates/rogue53.rb.in \
-                      homebrew/templates/rogue53-wizard.rb.in \
-                      src/Makefile.win; do
-            grep -Fq "/$item" <<< "$contents" || {
-              echo "Source archive is missing $item." >&2; exit 1;
-            }
-          done
-          sha256sum "$source_file"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-source-tarball
-          path: 'rogue-5.3jec-src.tar.gz'
-          if-no-files-found: error
-
